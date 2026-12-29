@@ -1,0 +1,198 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sistem Perpustakaan</title>
+
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      color: #1e293b;
+    }
+
+    .container {
+      max-width: 500px;
+      margin: auto;
+      padding: 24px 18px;
+    }
+
+    .header {
+      margin-bottom: 24px;
+    }
+
+    .header h2 { margin-bottom: 5px; }
+
+    .header p {
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 3px 15px #00000008;
+    }
+
+    #reader {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 12px;
+      background: #111827;
+      min-height: 220px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .primary {
+      background: #2563eb;
+      color: white;
+    }
+
+    .secondary {
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .book-title {
+      font-size: 19px;
+      font-weight: bold;
+      margin: 12px 0;
+    }
+
+    .status {
+      font-size: 14px;
+      color: #64748b;
+    }
+
+    #result { display: none; }
+
+    #message {
+      font-size: 14px;
+      color: #64748b;
+      margin-top: 12px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <div class="header">
+      <h2>📚 Perpustakaan</h2>
+      <p>Sistem peminjaman dan pengembalian buku</p>
+    </div>
+
+    <div class="card">
+      <h3>Scanner Barcode</h3>
+      <div id="reader"></div>
+
+      <button class="primary" onclick="startScanner()">
+        Aktifkan Kamera
+      </button>
+
+      <button class="secondary" onclick="stopScanner()">
+        Matikan Kamera
+      </button>
+
+      <div id="message">Kamera belum diaktifkan.</div>
+    </div>
+
+    <div class="card" id="result">
+      <h3>Informasi Buku</h3>
+      <div class="book-title" id="bookTitle">-</div>
+      <div class="status" id="bookStatus">-</div>
+
+      <button class="primary" onclick="processBook()">
+        Proses Transaksi
+      </button>
+    </div>
+
+  </div>
+
+<script>
+  let scanner = null;
+  let lastBarcode = "";
+  let busy = false;
+
+  function startScanner() {
+    if (!window.ZXing) {
+      alert("Library scanner gagal dimuat. Periksa koneksi internet.");
+      return;
+    }
+
+    stopScanner();
+
+    scanner = new ZXing.BrowserMultiFormatReader();
+
+    document.getElementById("message").textContent =
+      "Mengaktifkan kamera...";
+
+    scanner.decodeFromVideoDevice(
+      undefined,
+      "reader",
+      (result, error) => {
+        if (result && !busy) {
+          lastBarcode = result.getText();
+          busy = true;
+          stopScanner();
+          lookupBook(lastBarcode);
+        }
+      }
+    ).then(() => {
+      document.getElementById("message").textContent =
+        "Arahkan kamera ke barcode buku.";
+    }).catch(error => {
+      document.getElementById("message").textContent =
+        "Kamera gagal: " + error;
+    });
+  }
+
+  function stopScanner() {
+    if (scanner) {
+      scanner.reset();
+      scanner = null;
+    }
+  }
+
+  function lookupBook(barcode) {
+    document.getElementById("message").textContent =
+      "Mencari data buku...";
+
+    // Endpoint API akan kita sambungkan pada tahap berikutnya.
+    document.getElementById("result").style.display = "block";
+    document.getElementById("bookTitle").textContent = barcode;
+    document.getElementById("bookStatus").textContent =
+      "Barcode berhasil dibaca.";
+
+    document.getElementById("message").textContent =
+      "Barcode berhasil dipindai.";
+  }
+
+  function processBook() {
+    if (!lastBarcode) return;
+
+    alert("Koneksi transaksi akan kita aktifkan pada tahap berikutnya.");
+  }
+</script>
+</body>
+</html>
