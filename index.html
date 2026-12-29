@@ -130,69 +130,159 @@
   </div>
 
 <script>
-  let scanner = null;
-  let lastBarcode = "";
-  let busy = false;
+  
+const API_URL = "https://script.google.com/macros/s/AKfycbz_AY3CmbA0Uv3fu4UPhkSDu07OAJI-T1sYjQozZ37hMYSmnfeHRFq3gsWMBsYL4f6J/exec";
 
-  function startScanner() {
-    if (!window.ZXing) {
-      alert("Library scanner gagal dimuat. Periksa koneksi internet.");
+let scanner = null;
+let lastBarcode = "";
+let busy = false;
+let currentBook = null;
+
+function callAPI(action, barcode) {
+  return new Promise((resolve, reject) => {
+    const callbackName = "perpusCallback_" + Date.now();
+
+    const script = document.createElement("script");
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error("Koneksi API timeout."));
+    }, 20000);
+
+    function cleanup() {
+      clearTimeout(timeout);
+      delete window[callbackName];
+      script.remove();
+    }
+
+    window[callbackName] = (data) => {
+      cleanup();
+      resolve(data);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("Gagal menghubungi database."));
+    };
+
+    script.src =
+      API_URL +
+      "?action=" + encodeURIComponent(action) +
+      "&barcode=" + encodeURIComponent(barcode) +
+      "&callback=" + encodeURIComponent(callbackName);
+
+    document.body.appendChild(script);
+  });
+}
+
+function startScanner() {
+  if (!window.ZXing) {
+    alert("Library scanner gagal dimuat. Periksa internet.");
+    return;
+  }
+
+  stopScanner();
+
+  scanner = new ZXing.BrowserMultiFormatReader();
+
+  document.getElementById("message").textContent =
+    "Mengaktifkan kamera...";
+
+  scanner.decodeFromVideoDevice(
+    undefined,
+    "reader",
+    (result, error) => {
+      if (result && !busy) {
+        lastBarcode = result.getText();
+        busy = true;
+        stopScanner();
+        lookupBook(lastBarcode);
+      }
+    }
+  ).then(() => {
+    document.getElementById("message").textContent =
+      "Arahkan kamera ke barcode buku.";
+  }).catch(error => {
+    document.getElementById("message").textContent =
+      "Kamera gagal: " + error.message;
+  });
+}
+
+function stopScanner() {
+  if (scanner) {
+    scanner.reset();
+    scanner = null;
+  }
+}
+
+async function lookupBook(barcode) {
+  const message = document.getElementById("message");
+  const result = document.getElementById("result");
+
+  message.textContent = "Mencari data buku...";
+  result.style.display = "none";
+
+  try {
+    const data = await callAPI("lookup", barcode);
+
+    if (!data.ditemukan) {
+      message.textContent = data.pesan || "Buku tidak ditemukan.";
+      busy = false;
       return;
     }
 
-    stopScanner();
+    currentBook = data;
 
-    scanner = new ZXing.BrowserMultiFormatReader();
+    document.getElementById("bookTitle").textContent =
+      data.judul || "Judul tidak tersedia";
 
-    document.getElementById("message").textContent =
-      "Mengaktifkan kamera...";
-
-    scanner.decodeFromVideoDevice(
-      undefined,
-      "reader",
-      (result, error) => {
-        if (result && !busy) {
-          lastBarcode = result.getText();
-          busy = true;
-          stopScanner();
-          lookupBook(lastBarcode);
-        }
-      }
-    ).then(() => {
-      document.getElementById("message").textContent =
-        "Arahkan kamera ke barcode buku.";
-    }).catch(error => {
-      document.getElementById("message").textContent =
-        "Kamera gagal: " + error;
-    });
-  }
-
-  function stopScanner() {
-    if (scanner) {
-      scanner.reset();
-      scanner = null;
-    }
-  }
-
-  function lookupBook(barcode) {
-    document.getElementById("message").textContent =
-      "Mencari data buku...";
-
-    // Endpoint API akan kita sambungkan pada tahap berikutnya.
-    document.getElementById("result").style.display = "block";
-    document.getElementById("bookTitle").textContent = barcode;
     document.getElementById("bookStatus").textContent =
-      "Barcode berhasil dibaca.";
+      "Status: " + (data.status || "Tidak diketahui");
+
+    result.style.display = "block";
+    message.textContent = "Buku berhasil ditemukan.";
+
+  } catch (error) {
+    message.textContent = error.message;
+    busy = false;
+  }
+}
+
+async function processBook() {
+  if (!currentBook || !lastBarcode) return;
+
+  const button = document.querySelector(
+    "#result button.primary"
+  );
+
+  button.disabled = true;
+  button.textContent = "Memproses...";
+
+  try {
+    const data = await callAPI("scan", lastBarcode);
+
+    if (!data.sukses) {
+      throw new Error(data.pesan || "Transaksi gagal.");
+    }
+
+    document.getElementById("bookTitle").textContent =
+      data.judul;
+
+    document.getElementById("bookStatus").textContent =
+      data.aksi + " | " + data.tanggal;
 
     document.getElementById("message").textContent =
-      "Barcode berhasil dipindai.";
-  }
+      data.pesan;
 
-  function processBook() {
-    if (!lastBarcode) return;
+    button.textContent = "Transaksi Berhasil";
 
-    alert("Koneksi transaksi akan kita aktifkan pada tahap berikutnya.");
+  } catch (error) {
+    document.getElementById("message").textContent =
+      error.message;
+
+    button.disabled = false;
+    button.textContent = "Proses Transaksi";
   }
+}
 </script>
 </body>
 </html>
